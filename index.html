@@ -291,8 +291,8 @@ progress{background:#0d203d}#controls{z-index:2}#modes{z-index:3}#mixer{z-index:
 <label class=line>Effects<input type=range id=level><output id=sv></output></label>
 <div class=line>Tempo <small>BPM</small></div><div id=tempo></div>
 <div class=line><label><input type=checkbox id=loop> Loop phrase</label><button id=variation>New variation</button></div>
-<div id=warning role=status></div></section></div><label id=helpToggle title="Briefly name incorrect guesses"><input id=help type=checkbox>Help</label></div>
-<div class=row id=legend></div><div class="row stats"><div class=item><b id=score>0</b> Correct</div><div class=item><b id=accuracy>0%</b> Accuracy</div></div><small id="version">v3.14</small></footer></section>
+<div id=warning role=status></div></section></div><label id=helpToggle title="Briefly name incorrect guesses"><input id=help type=checkbox checked>Help</label></div>
+<div class=row id=legend></div><div class="row stats"><div class=item><b id=score>0</b> Correct</div><div class=item><b id=accuracy>0%</b> Accuracy</div></div><small id="version">v3.15</small></footer></section>
 <div id=resultsLayer hidden><div id=finish role=dialog aria-modal=true aria-labelledby=total tabindex=-1>
 <h2 id=total></h2>
 <div class=metrics>
@@ -808,7 +808,12 @@ function clearHint(){
  $('hint').textContent='';
  $('hint').classList.remove('fading')
 }
-$('help').onchange=clearHint;
+$('help').checked=true;
+try{$('help').checked=localStorage.getItem('africaScoutHelp')!=='off'}catch{}
+$('help').onchange=()=>{
+ clearHint();
+ try{localStorage.setItem('africaScoutHelp',$('help').checked?'on':'off')}catch{}
+};
 function showHint(n,p){
  clearHint();
  if(!$('help').checked)return;
