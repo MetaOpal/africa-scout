@@ -285,14 +285,14 @@ progress{background:#0d203d}#controls{z-index:2}#modes{z-index:3}#mixer{z-index:
 <button id=fx title="Sound effects" aria-label="Sound effects"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8m3-11q6 7 0 14"/><path class=cut d="M2 2l20 20"/></svg></button>
 <button id=settings title="Audio settings" aria-label="Audio settings" aria-expanded="false" aria-controls=mixer><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
 <section id=mixer hidden aria-label="Audio settings">
-<div class=line><strong>Audio settings</strong><button id=preview>Preview</button></div>
+<div class=line><strong>Audio settings</strong><button id=resetTempo title="Reset this theme to 100 BPM">Reset tempo</button></div>
 <select id=theme aria-label="Music theme"><option>Night Market</option><option>Blue Nile</option></select>
 <label class=line>Music<input type=range id=vol><output id=mv></output></label>
 <label class=line>Effects<input type=range id=level><output id=sv></output></label>
 <div class=line>Tempo <small>BPM</small></div><div id=tempo></div>
 <div class=line><label><input type=checkbox id=loop> Loop phrase</label><button id=variation>New variation</button></div>
 <div id=warning role=status></div></section></div><label id=helpToggle title="Briefly name incorrect guesses"><input id=help type=checkbox>Help</label></div>
-<div class=row id=legend></div><div class="row stats"><div class=item><b id=score>0</b> Correct</div><div class=item><b id=accuracy>0%</b> Accuracy</div></div><small id="version">v3.12</small></footer></section>
+<div class=row id=legend></div><div class="row stats"><div class=item><b id=score>0</b> Correct</div><div class=item><b id=accuracy>0%</b> Accuracy</div></div><small id="version">v3.13</small></footer></section>
 <div id=resultsLayer hidden><div id=finish role=dialog aria-modal=true aria-labelledby=total tabindex=-1>
 <h2 id=total></h2>
 <div class=metrics>
@@ -686,12 +686,12 @@ let changeTempo=null;
 function stopMusic(){
  ++ticket;changeTempo=null;clearTimeout(handle);
  if(worker){worker.terminate();worker=null}
- playing=previewing=false;$('preview').textContent='Preview';
+ playing=previewing=false;
  if(bus){const b=bus;b.gain.setTargetAtTime(0,ctx.currentTime,.036);setTimeout(()=>b.disconnect(),300);bus=null}
 }
 function startMusic(pre=false,part=0){
  stopMusic();if((!pre&&!prefs.music)||!enable())return;
- playing=true;previewing=pre;$('preview').textContent=pre?'Stop':'Preview';
+ playing=true;previewing=pre;
  bus=ctx.createGain();bus.connect(ctx.destination);bus.gain.value=prefs.vol/100;
  const epoch=ticket,theme=prefs.theme,seed=prefs.seeds[theme];
  let pending,serial=0,live=null,previous=null;
@@ -758,9 +758,14 @@ function sync(){
  for(const el of $('tempo').children)el.setAttribute('aria-pressed',String(+el.textContent===prefs.bpm[prefs.theme]));
  save()
 }
+function setTempo(n){
+ if(n===prefs.bpm[prefs.theme])return;
+ prefs.bpm[prefs.theme]=n;sync();changeTempo?.()
+}
+$('resetTempo').onclick=()=>setTempo(100);
 for(let n=80;n<=140;n+=10){
  const el=document.createElement('button');el.textContent=n;
- el.onclick=()=>{if(n===prefs.bpm[prefs.theme])return;prefs.bpm[prefs.theme]=n;sync();changeTempo?.()};$('tempo').append(el)
+ el.onclick=()=>setTempo(n);$('tempo').append(el)
 }
 $('music').onclick=()=>{prefs.music=!prefs.music;sync();if(prefs.music)startMusic();else stopMusic()};
 $('fx').onclick=()=>{prefs.fx=!prefs.fx;sync();effect('correct')};
@@ -770,7 +775,7 @@ $('level').onchange=()=>effect('correct');
 $('theme').onchange=e=>{prefs.theme=e.target.selectedIndex;sync();if(playing)startMusic(previewing)};
 $('loop').onchange=e=>{prefs.loop=e.target.checked;sync();if(playing&&scheduled!==section)changeTempo?.()};
 $('variation').onclick=()=>{prefs.seeds[prefs.theme]++;sync();startMusic(previewing||!prefs.music)};
-$('preview').onclick=()=>{if(previewing){if(prefs.music&&started!==null&&index<deck.length)startMusic();else stopMusic()}else startMusic(true)};
+
 function closePanel(){
  $('mixer').hidden=true;$('settings').setAttribute('aria-expanded','false');
  if(previewing){if(prefs.music&&started!==null&&index<deck.length)startMusic();else stopMusic()}
