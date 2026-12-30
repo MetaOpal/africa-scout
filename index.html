@@ -292,7 +292,7 @@ progress{background:#0d203d}#controls{z-index:2}#modes{z-index:3}#mixer{z-index:
 <div class=line>Tempo <small>BPM</small></div><div id=tempo></div>
 <div class=line><label><input type=checkbox id=loop> Loop phrase</label><button id=variation>New variation</button></div>
 <div id=warning role=status></div></section></div><label id=helpToggle title="Briefly name incorrect guesses"><input id=help type=checkbox checked>Help</label></div>
-<div class=row id=legend></div><div class="row stats"><div class=item><b id=score>0</b> Correct</div><div class=item><b id=accuracy>0%</b> Accuracy</div></div><small id="version">v3.16</small></footer></section>
+<div class=row id=legend></div><div class="row stats"><div class=item><b id=score>0</b> Correct</div><div class=item><b id=accuracy>0%</b> Accuracy</div></div><small id="version">v3.17</small></footer></section>
 <div id=resultsLayer hidden><div id=finish role=dialog aria-modal=true aria-labelledby=total tabindex=-1>
 <h2 id=total></h2>
 <div class=metrics>
@@ -624,7 +624,29 @@ const sr=24000,tau=2*Math.PI, sin=Math.sin;
  let state=(seed+section*71237)>>>0;
  function rand(){state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
  const beat=60/bpm,frames=Math.round(beat*16*sr),out=new Float32Array(frames+sr*4);
- const [,,,,,scale,changes,base]=styles[id],chords=changes[(section+seed)%2];
+ // Separate arrangement choices from sample noise. A shuffled cycle gives each
+ // new take a different opening while keeping the same notes at every BPM.
+ function mix(n){
+  n=Math.imul(n^(n>>>16),0x7feb352d);
+  n=Math.imul(n^(n>>>15),0x846ca68b);
+  return (n^(n>>>16))>>>0
+ }
+ const take=seed-12;
+ function pick(bank,salt,step=take){
+  const count=bank.length,round=Math.floor(step/count),slot=step-round*count;
+  const order=[...bank];
+  // Keep slot zero as a reference groove. The last slot cannot repeat it.
+  for(let i=count-1;i>1;i--){
+   const j=1+mix(salt+id*617+round*193+i*1031)%i;
+   [order[i],order[j]]=[order[j],order[i]]
+  }
+  return order[slot]
+ }
+ const [,,,,,scale,changes,base]=styles[id];
+ const progressions=id===0?
+  [...changes,[3,3,0,6],[0,6,3,0],[3,0,6,3],[0,2,3,0]]:
+  [...changes,[0,5,1,4],[2,5,1,4],[3,2,1,4],[5,1,4,0]];
+ const chords=pick(progressions,91,take+section);
  const key=d=>base+12*Math.floor(d/7)+scale[(d%7+7)%7];
  const soft=section%4===3;
  function sound(at,n,len,amp,type){
@@ -650,30 +672,69 @@ const sr=24000,tau=2*Math.PI, sin=Math.sin;
  out[start+i]+=amp*env*v
  }
  }
- const motif=[[7,11,9,8,7],[9,11,14,11,9],[11,9,7,6,7]][Math.floor(rand()*3)];
+ const motif=pick([[7,11,9,8,7],[9,11,14,11,9],[11,9,7,6,7],
+  [14,11,9,11,7],[7,8,9,11,9],[11,14,13,11,9],[9,7,6,7,11],
+  [13,11,9,8,7],[7,9,11,14,11],[9,8,7,11,9],[11,13,14,11,7]],731,take+section);
+ const groove=take+Math.floor(section/2);
+ const funk=id===0;
+ const tune=pick(funk?[
+  [.25,1,2.5,3.25],[0,.75,1.5,2.75,3.5],[.5,1.25,2,3],[0,.5,1.75,2.5],
+  [.25,1.5,2.25,3,3.5],[.75,1,2,2.75],[0,1.25,2.5,3.25,3.75]
+ ]:[
+  [0,1.5,2,3.5],[.5,1,1.5,2.5,3],[0,1,2.5,3],[.5,1.5,2,3.5],
+  [0,.5,1,2,3.5],[1,1.5,2.5,3],[0,.5,2,3,3.5]
+ ],479,take+section);
+ const riff=pick(funk?[
+  [[0,-7],[.75,-7],[1.5,0],[2.25,-3],[3.5,-5]],
+  [[0,-7],[.5,0],[1.75,-3],[2,-7],[3.25,-5]],
+  [[0,-7],[1,-3],[1.75,-5],[2.5,0],[3.75,-3]],
+  [[0,-7],[.25,-7],[1.5,-3],[2,-5],[3,0]],
+  [[0,-7],[1.25,-5],[2,-3],[2.75,-7],[3.5,0]],
+  [[0,-7],[.75,0],[1,-3],[2.5,-5],[3,-7],[3.75,-3]]
+ ]:[
+  [[0,-7],[1,-5],[2,-3],[3,-1]],
+  [[0,-7],[1,-3],[2,-5],[3,-3]],
+  [[0,-7],[1,-6],[2,-5],[3,-3]],
+  [[0,-7],[1,0],[2,-1],[3,-3]],
+  [[0,-7],[1,-3],[2,0],[3,-5]],
+  [[0,-7],[1,-5],[2,-6],[3,-7]]
+ ],93,groove);
+ const accents=pick(funk?[[.5,1.75,2.75],[.25,1.5,3],[.75,2.25,3.5],[.5,1.25,2.5,3.75],[1,1.75,3.25]]:
+  [[.5,2],[0,2.5],[1,3.5],[.5,1.5,3],[0,1.5,3.5]],417,groove);
+ const kicks=pick(funk?[[0,.75,2.5],[0,1.75,2],[0,1.5,2.75],[0,.5,2.25,3.5],[0,2,3.25],[0,.75,2,2.75]]:
+  [[0],[0,2],[0,2.5],[0,1.5],[0,3.5]],892,groove);
+ const original=take===0&&section===0;
  for(let b=0;b<4;b++){
- const root=chords[b],swing=id===1?.16:0;
- const time=t=>4*b+t+(t%1===.5?swing:0);
- const add=(t,d,l,g,k)=>sound(time(t),key(root+d),Math.min(3.95,l*beat),g,k);
- const chord=(t,l,g,k)=>[0,2,4,6].forEach(d=>add(t,root+d>=7?d-7:d,l,g,k));
- const drums=(ks,sn,hat)=>{for(let t of ks)sound(time(t),36,.26,.29,'kick');
- for(let t of sn)sound(time(t),53,id===1?.28:.16,id===1?.115:.215,'snare');
- for(let i=0;i<8;i++)sound(time(i/2),65,.065,hat*(i%2?.65:1),'hat')};
- const line=(a,l,g,k)=>a.forEach((t,i)=>{
- if(soft||i===1&&b===3)return;
- let d=motif[(b%2?4-i:i)%5];if(b===3&&i===a.length-1)d=7;
- if(root+d>16)d-=7;add(t,d,l,g,k)
- });
- switch(id){
-
-
-
- case 0:drums([0,.75,2.5],[1,3],.076);for(let [t,d] of [[0,-7],[.75,-7],[1.5,0],[2.25,-3],[3.5,-5]])add(t,d,.57,.235,'bass');for(let t of [.5,1.75,2.75])chord(t,.46,.075,'clav');if(b%2)line([.25,1,2.5,3.25],.48,.105,'clav');break;
-
-
- case 1:drums([0],[1,3],.044);[0,2,4,6].forEach((d,i)=>add(i,d-7,1.23,.21,'bass'));chord(.5,1.3,.079,'keys');chord(2,1.75,.078,'keys');if(b%2===0)line([0,1.5,2,3.5],1,.103,'brass');break;
-
- }
+  const root=chords[b],swing=funk?0:.16;
+  const time=t=>4*b+t+(t%1===.5?swing:0);
+  const add=(t,d,l,g,k)=>sound(time(t),key(root+d),Math.min(3.95,l*beat),g,k);
+  for(const t of kicks)sound(time(t),36,.26,funk||t===0?.29:.15,'kick');
+  for(const t of [1,3])sound(time(t),53,funk?.16:.28,funk?.215:.115,'snare');
+  for(let i=0;i<8;i++)sound(time(i/2),65,.065,(funk?.076:.044)*(i%2?.65:1),'hat');
+  if(!original&&!soft&&b===3)sound(time(funk?3.75:3.5),53,.095,.08,'snare');
+  for(const [t,d] of riff){
+   let degree=d;
+   if(!original&&b<3&&t>=3&&b%2===1){
+    // Approach the next bass root by a diatonic step.
+    degree=chords[b+1]-root-7+(root<=chords[b+1]?-1:1);
+    if(root+degree< -8)degree+=7;
+   }
+   add(t,degree,funk?.57:1.23,funk?.235:.21,'bass')
+  }
+  for(const t of accents){
+   for(const d of [0,2,4,6]){
+    const ceiling=7+(mix(seed*53+section+id)%3);
+    add(t,root+d>=ceiling?d-7:d,funk?.46:1.35,funk?.075:.079,funk?'clav':'keys')
+   }
+  }
+  if(soft||b%2!==((funk&&original)?1:0))continue;
+  tune.forEach((t,i)=>{
+   let d=motif[b===0?i:4-i];
+   if(i===tune.length-1&&b===2)d=7;
+   if(root+d>16)d-=7;
+   const length=Math.min(funk?.51:1.06,((tune[i+1]??4)-t)*1.3);
+   add(t,d,length,funk?.115:.103,funk?'clav':'brass')
+  })
  }
  let power=0;for(let i=0;i<frames;i++)power+=out[i]*out[i];
  const gain=.096/Math.max(.025,Math.sqrt(power/frames));
