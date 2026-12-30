@@ -292,7 +292,7 @@ progress{background:#0d203d}#controls{z-index:2}#modes{z-index:3}#mixer{z-index:
 <div class=line>Tempo <small>BPM</small></div><div id=tempo></div>
 <div class=line><label><input type=checkbox id=loop> Loop phrase</label><button id=variation>New variation</button></div>
 <div id=warning role=status></div></section></div><label id=helpToggle title="Briefly name incorrect guesses"><input id=help type=checkbox checked>Help</label></div>
-<div class=row id=legend style="visibility:hidden"></div><div class="row stats"><div class=item><b id=score>0</b> Correct</div><div class=item><b id=accuracy>0%</b> Accuracy</div></div><small id="version">v3.18</small></footer></section>
+<div class=row id=legend style="visibility:hidden"></div><div class="row stats"><div class=item><b id=score>0</b> Correct</div><div class=item><b id=accuracy>0%</b> Accuracy</div></div><small id="version">v3.19</small></footer></section>
 <div id=resultsLayer hidden><div id=finish role=dialog aria-modal=true aria-labelledby=total tabindex=-1>
 <h2 id=total></h2>
 <div class=metrics>
@@ -980,10 +980,17 @@ function positionAnswer(){
 }
 const fingers=new Map(), center={x:465,y:407}, maxZoom=8;
 let moved=false,start=null,hit=null;
+// Only map controls, gestures and a fresh round set the saved viewport.
+let manualView={x:0,y:0,z:1};
+function applyManualView(){
+ ({x,y,z}=manualView);
+ $('pan').setAttribute('transform','translate('+x+' '+y+') scale('+z+')');
+}
 function render(){
+ manualView={x,y,z};
  highlight(null);
  sizeDots();
- $('pan').setAttribute('transform','translate('+x+' '+y+') scale('+z+')');
+ applyManualView();
  $('zoomIn').disabled=z>=maxZoom;
  $('zoomOut').disabled=$('fitMap').disabled=z<=1;
  positionAnswer()
@@ -1154,6 +1161,7 @@ function guess(n,pointer){
  effect(ok?'correct':'miss');
  const delay=ok?(cityMode?1050:0):2400;
  next(delay);
+ if(ok)applyManualView();
  if(delay)notice(t,!ok,delay)
 }
 function paint(t,k){
