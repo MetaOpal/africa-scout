@@ -295,7 +295,7 @@ progress{background:#0d203d}#controls{z-index:2}#modes{z-index:3}#mixer{z-index:
 <div class=line>Tempo <small>BPM</small></div><div id=tempo></div>
 <div class=line><label><input type=checkbox id=loop> Loop phrase</label><button id=variation>New variation</button></div>
 <div id=warning role=status></div></section></div><label id=helpToggle title="Briefly name incorrect guesses"><input id=help type=checkbox checked>Help</label></div>
-<div class=row id=legend style="visibility:hidden"></div><div class="row stats"><div class=item><b id=score>0</b> Correct</div><div class=item><b id=accuracy>0%</b> Accuracy</div></div><small id="version">v3.23</small></footer></section>
+<div class=row id=legend style="visibility:hidden"></div><div class="row stats"><div class=item><b id=score>0</b> Correct</div><div class=item><b id=accuracy>0%</b> Accuracy</div></div><small id="version">v3.24</small></footer></section>
 <div id=resultsLayer hidden><div id=finish role=dialog aria-modal=true aria-labelledby=total tabindex=-1>
 <h2 id=total></h2>
 <div class=metrics>
@@ -1118,7 +1118,9 @@ function stats(){
  $('score').textContent=correct;$('accuracy').textContent=(Math.round(1000*correct/(attempts||1))/10)+'%';
  $('bar').max=deck.length;$('bar').value=index;
 }
+const triedChoices=new Set();
 function next(delay=0){
+ triedChoices.clear();
  highlight(null);$('feedback').textContent='';wrong=0;stats();
  if(index===deck.length){
  document.querySelectorAll('.playing').forEach(el=>el.hidden=true);$('result').hidden=false;
@@ -1157,7 +1159,8 @@ function next(delay=0){
  locked=false;$('target').textContent=labelFor(deck[index]);$('count').textContent=(cityMode?'Capital ':'Country ')+(index+1)+' of '+deck.length
 }
 function guess(n,pointer){
- if(started===null||locked||completed.has(n))return;
+ if(started===null||locked||completed.has(n)||triedChoices.has(n))return;
+ triedChoices.add(n);
  const t=deck[index],p=paths[t],ok=n===t;
  attempts++;
  if(!ok)flashWrong(n,pointer);
